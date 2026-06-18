@@ -1,21 +1,23 @@
 #include "logging.hpp"
 
+#include <fcntl.h>
+#include <unistd.h>
+#include <dlfcn.h>
+
+#include <sys/wait.h>
+#include <sys/ptrace.h>
+#include <sys/user.h>
+#include <syscall.h>
+#include <android/dlext.h>
+
+#include <cstdlib>
+#include <set>
+
 #include "elf_parser.hpp"
 #include "maps_scan.hpp"
 #include "misc.hpp"
 #include "ptrace_utils.hpp"
 #include "result.hpp"
-#include <asm-generic/signal.h>
-#include <asm/fcntl.h>
-#include <asm/unistd_64.h>
-#include <bits/wait.h>
-#include <cstdlib>
-#include <dlfcn.h>
-#include <linux/ptrace.h>
-#include <set>
-#include <sys/user.h>
-#include <unistd.h>
-#include <android/dlext.h>
 
 extern char embed[];
 extern size_t embed_size;
@@ -123,7 +125,7 @@ Result<Void> inject_init(const std::string& rc_content, std::string_view inject_
 
         status = TRY(wait_for_trace(pid));
         LOGD("new pid status: {}", parse_status(status));
-        getchar();
+        auto ignored = getchar();
     }
 
     run_finally freeze_child{[&]() {
@@ -260,11 +262,8 @@ Result<Void> inject_init(const std::string& rc_content, std::string_view inject_
                 } else {
                     syscall_entered = true;
                     TRY(get_regs(pid, regs2));
-                    //LOGD("nr: {}", regs2.REG_NR);
                     if (regs2.REG_NR == __NR_openat) {
-                        // LOGD("opening flags={:x} filename={:x} fd={}", regs2.regs[2], regs2.regs[1], regs2.regs[0]);
-                        if (auto openstr = read_proc_str(pid, regs2.regs[1]); openstr.is_ok()) {
-                            // LOGD("opening {}", openstr.get_value());
+                        if (auto openstr = read_proc_str(pid, regs2.REG_SYS_ARG1); openstr.is_ok()) {
                             auto val = openstr.get_value();
                             if (val.starts_with("/proc/self/fd/")) {
                                 LOGI("found memfd, write rc content");
@@ -281,16 +280,16 @@ Result<Void> inject_init(const std::string& rc_content, std::string_view inject_
                         } else {
                             LOGE("could not read openstr: {}", openstr.get_error().display());
                         }
-                        if (regs2.regs[2] & O_NOFOLLOW) {
+                        if (regs2.REG_SYS_ARG2 & O_NOFOLLOW) {
                             LOGD("fix O_NOFOLLOW");
-                            regs2.regs[2] &= ~O_NOFOLLOW;
+                            regs2.REG_SYS_ARG2 &= ~O_NOFOLLOW;
                             TRY(set_regs(pid, regs2));
                         }
                     } else if (regs2.REG_NR == __NR_write) {
-                        auto fd = (int) regs2.regs[0];
+                        auto fd = (int) regs2.REG_SYS_ARG0;
                         if (remote_kmsg_fds.contains(fd)) {
-                            auto remote_str = regs2.regs[1];
-                            auto remote_len = regs2.regs[2];
+                            auto remote_str = regs2.REG_SYS_ARG1;
+                            auto remote_len = regs2.REG_SYS_ARG2;
                             std::string local_str{};
                             local_str.resize(remote_len);
                             if (auto r = read_proc(pid, remote_str, local_str.data(), remote_len); r.is_ok()) {

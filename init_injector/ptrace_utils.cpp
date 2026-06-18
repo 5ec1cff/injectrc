@@ -456,7 +456,6 @@ std::string get_program(int pid) {
     return buf;
 }
 
-#if !defined(__i386__)
 // no signal will be delivered because we've blocked all signal
 static Result<Void> wait_for_syscall(int pid) {
     int status;
@@ -659,8 +658,6 @@ Result<Void> SyscallInvoker::restore() {
     if (insn_addr != kUninitialized) return set_regs(pid, backup);
     return Ok();
 }
-
-#endif  // i386
 
 int wait_for_child(int pid, uint32_t timeout) {
     Result<int> r;

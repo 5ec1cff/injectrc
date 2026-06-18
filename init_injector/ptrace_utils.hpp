@@ -29,6 +29,11 @@ constexpr auto DEFAULT_TIMEOUT = 10;
 // register of nr reading from syscall-enter
 #define REG_NR orig_rax
 #define REG_SYS_ARG0 rdi
+#define REG_SYS_ARG1 rsi
+#define REG_SYS_ARG2 rdx
+#define REG_SYS_ARG3 r10
+#define REG_SYS_ARG4 r8
+#define REG_SYS_ARG5 r9
 // register of nr as argument of syscall insn
 #define REG_WNR rax
 #define SYSCALL_INSN_SIZE(_regs) 2
@@ -38,6 +43,11 @@ constexpr auto DEFAULT_TIMEOUT = 10;
 #define REG_RET eax
 #define REG_NR orig_eax
 #define REG_SYS_ARG0 ebx
+#define REG_SYS_ARG1 ecx
+#define REG_SYS_ARG2 edx
+#define REG_SYS_ARG3 esi
+#define REG_SYS_ARG4 edi
+#define REG_SYS_ARG5 ebp
 #define REG_WNR eax
 #define SYSCALL_INSN_SIZE(_regs) 2
 #elif defined(__aarch64__)
@@ -46,6 +56,11 @@ constexpr auto DEFAULT_TIMEOUT = 10;
 #define REG_RET regs[0]
 #define REG_NR regs[8]
 #define REG_SYS_ARG0 regs[0]
+#define REG_SYS_ARG1 regs[1]
+#define REG_SYS_ARG2 regs[2]
+#define REG_SYS_ARG3 regs[3]
+#define REG_SYS_ARG4 regs[4]
+#define REG_SYS_ARG5 regs[5]
 #define REG_WNR REG_NR
 #define SYSCALL_INSN_SIZE(_regs) 4
 #elif defined(__arm__)
@@ -54,6 +69,11 @@ constexpr auto DEFAULT_TIMEOUT = 10;
 #define REG_RET uregs[0]
 #define REG_NR uregs[7]
 #define REG_SYS_ARG0 uregs[0]
+#define REG_SYS_ARG1 uregs[1]
+#define REG_SYS_ARG2 uregs[2]
+#define REG_SYS_ARG3 uregs[3]
+#define REG_SYS_ARG4 uregs[4]
+#define REG_SYS_ARG5 uregs[5]
 #define REG_WNR REG_NR
 #define user_regs_struct user_regs
 #define SYS_mmap SYS_mmap2
@@ -118,7 +138,6 @@ inline const char *sigabbrev_np(int sig) {
 
 std::string get_program(int pid);
 
-#if !defined(__i386__)
 class SyscallInvoker {
 private:
     // kInvalidNr: an invalid syscall number to skip syscall
@@ -162,7 +181,6 @@ public:
 
     Result<Void> restore();
 };
-#endif
 
 int wait_for_child(int pid, uint32_t timeout = 0);
 int get_elf_class(std::string_view path);
